@@ -1,0 +1,169 @@
+apiVersion: v1
+kind: Service
+metadata: {name: banking-api, namespace: banking}
+spec:
+  selector: {app: banking-api}
+  ports: [{name: http, port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: banking-api, namespace: banking}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: banking-api}}
+  template:
+    metadata: {labels: {app: banking-api}}
+    spec:
+      containers:
+      - name: api
+        image: sreekanth966/aureon-bank-api:v1
+        imagePullPolicy: Always
+        ports: [{containerPort: 8000}]
+        env:
+        - {name: DB_HOST, value: banking-db}
+        - {name: DB_NAME, valueFrom: {secretKeyRef: {name: banking-db-secret, key: POSTGRES_DB}}}
+        - {name: DB_USER, valueFrom: {secretKeyRef: {name: banking-db-secret, key: POSTGRES_USER}}}
+        - {name: DB_PASSWORD, valueFrom: {secretKeyRef: {name: banking-db-secret, key: POSTGRES_PASSWORD}}}
+        - {name: DEMO_BANK_PIN, value: '2468'}
+        startupProbe: {httpGet: {path: /api/health, port: 8000}, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 30}
+        readinessProbe: {httpGet: {path: /api/health, port: 8000}, periodSeconds: 5, timeoutSeconds: 5}
+        livenessProbe: {httpGet: {path: /api/health, port: 8000}, periodSeconds: 10, timeoutSeconds: 5, failureThreshold: 3}
+        resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: banking-ui, namespace: banking}
+spec:
+  selector: {app: banking-ui}
+  ports: [{name: http, port: 80, targetPort: 80}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: banking-ui, namespace: banking}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: banking-ui}}
+  template:
+    metadata: {labels: {app: banking-ui}}
+    spec:
+      containers:
+      - name: nginx
+        image: sreekanth966/aureon-bank-web:v1
+        imagePullPolicy: Always
+        ports: [{containerPort: 80}]
+        readinessProbe: {httpGet: {path: /, port: 80}, periodSeconds: 10, timeoutSeconds: 3}
+        livenessProbe: {httpGet: {path: /, port: 80}, periodSeconds: 20, timeoutSeconds: 3}
+        resources: {requests: {cpu: 25m, memory: 32Mi}, limits: {cpu: 250m, memory: 128Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: shopping-api, namespace: shopping}
+spec:
+  selector: {app: shopping-api}
+  ports: [{name: http, port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: shopping-api, namespace: shopping}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: shopping-api}}
+  template:
+    metadata: {labels: {app: shopping-api}}
+    spec:
+      containers:
+      - name: api
+        image: sreekanth966/shopsphere-api:v1
+        imagePullPolicy: Always
+        ports: [{containerPort: 8080}]
+        env:
+        - {name: MONGO_URI, valueFrom: {secretKeyRef: {name: shopping-db-secret, key: MONGO_URI}}}
+        - {name: MONGO_DATABASE, valueFrom: {secretKeyRef: {name: shopping-db-secret, key: MONGO_DATABASE}}}
+        - {name: PAYFLOW_API_URL, value: 'http://payments-api.payments.svc.cluster.local:8080'}
+        - {name: BANK_API_URL, value: 'http://banking-api.banking.svc.cluster.local:8000'}
+        startupProbe: {httpGet: {path: /api/health, port: 8080}, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 30}
+        readinessProbe: {httpGet: {path: /api/health, port: 8080}, periodSeconds: 5, timeoutSeconds: 5}
+        livenessProbe: {httpGet: {path: /api/health, port: 8080}, periodSeconds: 10, timeoutSeconds: 5, failureThreshold: 3}
+        resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: shopping-ui, namespace: shopping}
+spec:
+  selector: {app: shopping-ui}
+  ports: [{name: http, port: 80, targetPort: 80}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: shopping-ui, namespace: shopping}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: shopping-ui}}
+  template:
+    metadata: {labels: {app: shopping-ui}}
+    spec:
+      containers:
+      - name: nginx
+        image: sreekanth966/shopsphere-web:v1
+        imagePullPolicy: Always
+        ports: [{containerPort: 80}]
+        readinessProbe: {httpGet: {path: /, port: 80}, periodSeconds: 10, timeoutSeconds: 3}
+        livenessProbe: {httpGet: {path: /, port: 80}, periodSeconds: 20, timeoutSeconds: 3}
+        resources: {requests: {cpu: 25m, memory: 32Mi}, limits: {cpu: 250m, memory: 128Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: payments-api, namespace: payments}
+spec:
+  selector: {app: payments-api}
+  ports: [{name: http, port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: payments-api, namespace: payments}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: payments-api}}
+  template:
+    metadata: {labels: {app: payments-api}}
+    spec:
+      containers:
+      - name: api
+        image: sreekanth966/payflow-api:v1
+        imagePullPolicy: Always
+        ports: [{containerPort: 8080}]
+        env:
+        - {name: DB_HOST, value: payments-db}
+        - {name: DB_NAME, valueFrom: {secretKeyRef: {name: payments-db-secret, key: MYSQL_DATABASE}}}
+        - {name: DB_USER, valueFrom: {secretKeyRef: {name: payments-db-secret, key: MYSQL_USER}}}
+        - {name: DB_PASSWORD, valueFrom: {secretKeyRef: {name: payments-db-secret, key: MYSQL_PASSWORD}}}
+        - {name: BANK_API_URL, value: 'http://banking-api.banking.svc.cluster.local:8000'}
+        startupProbe: {httpGet: {path: /api/health, port: 8080}, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 36}
+        readinessProbe: {httpGet: {path: /api/health, port: 8080}, periodSeconds: 5, timeoutSeconds: 5}
+        livenessProbe: {httpGet: {path: /api/health, port: 8080}, periodSeconds: 10, timeoutSeconds: 5, failureThreshold: 3}
+        resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 1000m, memory: 768Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: payments-ui, namespace: payments}
+spec:
+  selector: {app: payments-ui}
+  ports: [{name: http, port: 80, targetPort: 80}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: payments-ui, namespace: payments}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: payments-ui}}
+  template:
+    metadata: {labels: {app: payments-ui}}
+    spec:
+      containers:
+      - name: nginx
+        image: sreekanth966/payflow-web:v1
+        imagePullPolicy: Always
+        ports: [{containerPort: 80}]
+        readinessProbe: {httpGet: {path: /, port: 80}, periodSeconds: 10, timeoutSeconds: 3}
+        livenessProbe: {httpGet: {path: /, port: 80}, periodSeconds: 20, timeoutSeconds: 3}
+        resources: {requests: {cpu: 25m, memory: 32Mi}, limits: {cpu: 250m, memory: 128Mi}}

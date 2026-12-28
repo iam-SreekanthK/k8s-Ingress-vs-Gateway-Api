@@ -1,0 +1,26 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: banking-url-rewrite
+  namespace: banking
+spec:
+  parentRefs:
+    - name: fintech-gateway
+      namespace: gateway-system
+      sectionName: fintech-https
+  hostnames:
+    - www.test.fintech.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /banking-rewrite
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - name: banking-ui
+          port: 80

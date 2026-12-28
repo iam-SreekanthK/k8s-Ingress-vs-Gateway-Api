@@ -1,0 +1,83 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: aureonbank-host-route
+  namespace: banking
+spec:
+  parentRefs:
+    - name: fintech-gateway
+      namespace: gateway-system
+      sectionName: banking-https
+  hostnames:
+    - www.test.aureonbank.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      backendRefs:
+        - name: banking-api
+          port: 8000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: banking-ui
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: shopsphere-host-route
+  namespace: shopping
+spec:
+  parentRefs:
+    - name: fintech-gateway
+      namespace: gateway-system
+      sectionName: shopping-https
+  hostnames:
+    - www.test.shopsphere.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      backendRefs:
+        - name: shopping-api
+          port: 8080
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: shopping-ui
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: payflow-host-route
+  namespace: payments
+spec:
+  parentRefs:
+    - name: fintech-gateway
+      namespace: gateway-system
+      sectionName: payments-https
+  hostnames:
+    - www.test.payflow.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      backendRefs:
+        - name: payments-api
+          port: 8080
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: payments-ui
+          port: 80

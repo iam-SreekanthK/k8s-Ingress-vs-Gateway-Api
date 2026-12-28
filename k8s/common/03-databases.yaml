@@ -1,0 +1,128 @@
+apiVersion: v1
+kind: Secret
+metadata: {name: banking-db-secret, namespace: banking}
+type: Opaque
+stringData: {POSTGRES_DB: bankingdb, POSTGRES_USER: bankinguser, POSTGRES_PASSWORD: local-banking-pass}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: banking-db-pvc, namespace: banking}
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: banking-db, namespace: banking}
+spec:
+  selector: {app: banking-db}
+  ports: [{name: postgres, port: 5432, targetPort: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: banking-db, namespace: banking}
+spec:
+  serviceName: banking-db
+  replicas: 1
+  selector: {matchLabels: {app: banking-db}}
+  template:
+    metadata: {labels: {app: banking-db}}
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:18.7-alpine3.25
+        ports: [{containerPort: 5432}]
+        envFrom: [{secretRef: {name: banking-db-secret}}]
+        startupProbe: {exec: {command: [sh, -c, 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"']}, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 36}
+        readinessProbe: {exec: {command: [sh, -c, 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"']}, periodSeconds: 10, timeoutSeconds: 5}
+        livenessProbe: {tcpSocket: {port: 5432}, periodSeconds: 20, timeoutSeconds: 3, failureThreshold: 3}
+        resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 750m, memory: 768Mi}}
+        volumeMounts: [{name: data, mountPath: /var/lib/postgresql}]
+      volumes: [{name: data, persistentVolumeClaim: {claimName: banking-db-pvc}}]
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: shopping-db-secret, namespace: shopping}
+type: Opaque
+stringData: {MONGO_URI: 'mongodb://labadmin:local-mongo-pass-change-me@shopping-db:27017/?authSource=admin', MONGO_DATABASE: shoppingdb, MONGO_INITDB_ROOT_USERNAME: labadmin, MONGO_INITDB_ROOT_PASSWORD: local-mongo-pass-change-me}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: shopping-db-pvc, namespace: shopping}
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: shopping-db, namespace: shopping}
+spec:
+  selector: {app: shopping-db}
+  ports: [{name: mongodb, port: 27017, targetPort: 27017}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: shopping-db, namespace: shopping}
+spec:
+  serviceName: shopping-db
+  replicas: 1
+  selector: {matchLabels: {app: shopping-db}}
+  template:
+    metadata: {labels: {app: shopping-db}}
+    spec:
+      containers:
+      - name: mongo
+        image: mongo:8.0.40-noble
+        args: [mongod, --bind_ip_all]
+        ports: [{containerPort: 27017}]
+        startupProbe: {tcpSocket: {port: 27017}, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 36}
+        readinessProbe: {tcpSocket: {port: 27017}, periodSeconds: 10, timeoutSeconds: 3}
+        livenessProbe: {tcpSocket: {port: 27017}, periodSeconds: 20, timeoutSeconds: 3, failureThreshold: 3}
+        resources: {requests: {cpu: 100m, memory: 192Mi}, limits: {cpu: 1000m, memory: 768Mi}}
+        volumeMounts: [{name: data, mountPath: /data/db}]
+      volumes: [{name: data, persistentVolumeClaim: {claimName: shopping-db-pvc}}]
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: payments-db-secret, namespace: payments}
+type: Opaque
+stringData: {MYSQL_DATABASE: paymentsdb, MYSQL_USER: paymentsuser, MYSQL_PASSWORD: local-payments-pass, MYSQL_ROOT_PASSWORD: local-root-pass}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: payments-db-pvc, namespace: payments}
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: payments-db, namespace: payments}
+spec:
+  selector: {app: payments-db}
+  ports: [{name: mysql, port: 3306, targetPort: 3306}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: payments-db, namespace: payments}
+spec:
+  serviceName: payments-db
+  replicas: 1
+  selector: {matchLabels: {app: payments-db}}
+  template:
+    metadata: {labels: {app: payments-db}}
+    spec:
+      containers:
+      - name: mysql
+        image: mysql:8.4.13.1-oraclelinux9
+        ports: [{containerPort: 3306}]
+        envFrom: [{secretRef: {name: payments-db-secret}}]
+        startupProbe: {tcpSocket: {port: 3306}, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 60}
+        readinessProbe: {exec: {command: [sh, -c, 'mysqladmin ping -h 127.0.0.1 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD"']}, periodSeconds: 10, timeoutSeconds: 5}
+        livenessProbe: {tcpSocket: {port: 3306}, periodSeconds: 20, timeoutSeconds: 3, failureThreshold: 3}
+        resources: {requests: {cpu: 150m, memory: 256Mi}, limits: {cpu: 1000m, memory: 1Gi}}
+        volumeMounts: [{name: data, mountPath: /var/lib/mysql}]
+      volumes: [{name: data, persistentVolumeClaim: {claimName: payments-db-pvc}}]

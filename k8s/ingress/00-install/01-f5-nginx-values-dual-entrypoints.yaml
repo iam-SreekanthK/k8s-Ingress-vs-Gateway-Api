@@ -1,0 +1,24 @@
+# F5 NGINX Ingress Controller Helm chart 2.9.2 (controller 5.8.2).
+# One controller Deployment serves both MetalLB Services. MetalLB advertises
+# the primary Service at .240 and the additional fintech Service at .241.
+controller:
+  ingressClass:
+    name: nginx
+    create: true
+
+  service:
+    type: LoadBalancer
+    annotations:
+      metallb.io/loadBalancerIPs: "192.168.56.240"
+    additionalServices:
+      fintech:
+        type: LoadBalancer
+        ports:
+          - name: http
+            port: 80
+            targetPort: 80
+          - name: https
+            port: 443
+            targetPort: 443
+        annotations:
+          metallb.io/loadBalancerIPs: "192.168.56.241"

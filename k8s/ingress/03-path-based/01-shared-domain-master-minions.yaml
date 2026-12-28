@@ -1,0 +1,85 @@
+# F5 NGINX Mergeable Ingress: the master owns TLS for the shared hostname.
+# Minions live beside their backend Services, avoiding cross-namespace Ingress
+# backend references. The controller merges the minion paths into the master.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fintech-shared-master
+  namespace: gateway-system
+  annotations:
+    nginx.org/mergeable-ingress-type: "master"
+    nginx.org/redirect-to-https: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - www.test.fintech.com
+      secretName: fintech-tls
+  rules:
+    - host: www.test.fintech.com
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fintech-aureonbank-minion
+  namespace: banking
+  annotations:
+    nginx.org/mergeable-ingress-type: "minion"
+    nginx.org/use-cluster-ip: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: www.test.fintech.com
+      http:
+        paths:
+          - path: /aureonbank
+            pathType: Prefix
+            backend:
+              service:
+                name: banking-ui
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fintech-shopsphere-minion
+  namespace: shopping
+  annotations:
+    nginx.org/mergeable-ingress-type: "minion"
+    nginx.org/use-cluster-ip: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: www.test.fintech.com
+      http:
+        paths:
+          - path: /shopsphere
+            pathType: Prefix
+            backend:
+              service:
+                name: shopping-ui
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fintech-payflow-minion
+  namespace: payments
+  annotations:
+    nginx.org/mergeable-ingress-type: "minion"
+    nginx.org/use-cluster-ip: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: www.test.fintech.com
+      http:
+        paths:
+          - path: /payflow
+            pathType: Prefix
+            backend:
+              service:
+                name: payments-ui
+                port:
+                  number: 80

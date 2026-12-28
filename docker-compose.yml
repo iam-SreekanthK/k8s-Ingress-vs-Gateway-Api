@@ -1,0 +1,126 @@
+name: fintech-lab
+
+services:
+  banking-db:
+    container_name: aureon-bank-db
+    image: postgres:18.7-alpine3.25
+    environment:
+      POSTGRES_DB: bankingdb
+      POSTGRES_USER: bankinguser
+      POSTGRES_PASSWORD: "${BANKING_DB_PASSWORD:-local-banking-pass}"
+    volumes:
+      - banking-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bankinguser -d bankingdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  banking-api:
+    container_name: aureon-bank-api
+    image: sreekanth966/aureon-bank-api:v1
+    build: ./banking/backend
+    environment:
+      DB_HOST: banking-db
+      DB_NAME: bankingdb
+      DB_USER: bankinguser
+      DB_PASSWORD: "${BANKING_DB_PASSWORD:-local-banking-pass}"
+      DEMO_BANK_PIN: "${DEMO_BANK_PIN:-2468}"
+      BANK_ADMIN_API_KEY: "${BANK_ADMIN_API_KEY:-}"
+    depends_on:
+      banking-db:
+        condition: service_healthy
+
+  banking-ui:
+    container_name: aureon-bank-web
+    image: sreekanth966/aureon-bank-web:v1
+    build: ./banking/frontend
+    ports:
+      - "7001:80"
+    depends_on:
+      - banking-api
+
+  shopping-db:
+    container_name: shopsphere-db
+    image: mongo:8.0.40-noble
+    command: ["mongod", "--bind_ip_all"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: "${MONGO_ROOT_USERNAME:-labadmin}"
+      MONGO_INITDB_ROOT_PASSWORD: "${MONGO_ROOT_PASSWORD:-local-mongo-pass-change-me}"
+    volumes:
+      - shopping-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  shopping-api:
+    container_name: shopsphere-api
+    image: sreekanth966/shopsphere-api:v1
+    build: ./shopping/backend
+    environment:
+      MONGO_URI: "mongodb://${MONGO_ROOT_USERNAME:-labadmin}:${MONGO_ROOT_PASSWORD:-local-mongo-pass-change-me}@shopping-db:27017/?authSource=admin"
+      MONGO_DATABASE: shoppingdb
+      PAYFLOW_API_URL: "http://payments-api:8080"
+      BANK_API_URL: "http://banking-api:8000"
+    depends_on:
+      shopping-db:
+        condition: service_healthy
+      payments-api:
+        condition: service_started
+
+  shopping-ui:
+    container_name: shopsphere-web
+    image: sreekanth966/shopsphere-web:v1
+    build: ./shopping/frontend
+    ports:
+      - "7002:80"
+    depends_on:
+      - shopping-api
+
+  payments-db:
+    container_name: payflow-db
+    image: mysql:8.4.13.1-oraclelinux9
+    environment:
+      MYSQL_DATABASE: paymentsdb
+      MYSQL_USER: paymentsuser
+      MYSQL_PASSWORD: "${PAYMENTS_DB_PASSWORD:-local-payments-pass}"
+      MYSQL_ROOT_PASSWORD: "${PAYMENTS_DB_ROOT_PASSWORD:-local-root-pass}"
+    volumes:
+      - payments-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  payments-api:
+    container_name: payflow-api
+    image: sreekanth966/payflow-api:v1
+    build: ./payments/backend
+    environment:
+      DB_HOST: payments-db
+      DB_NAME: paymentsdb
+      DB_USER: paymentsuser
+      DB_PASSWORD: "${PAYMENTS_DB_PASSWORD:-local-payments-pass}"
+      BANK_API_URL: "http://banking-api:8000"
+    depends_on:
+      payments-db:
+        condition: service_healthy
+      banking-api:
+        condition: service_started
+
+  payments-ui:
+    container_name: payflow-web
+    image: sreekanth966/payflow-web:v1
+    build: ./payments/frontend
+    ports:
+      - "7003:80"
+    depends_on:
+      - payments-api
+
+volumes:
+  banking-data:
+  shopping-data:
+  payments-data:

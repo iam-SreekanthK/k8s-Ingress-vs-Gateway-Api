@@ -1,0 +1,20 @@
+# Local environment and secrets
+#.env
+#.env.*
+!.env.example
+
+# TLS private material and generated certificates
+#certs/*.key
+#certs/*.crt
+#certs/*.pem
+!certs/.gitkeep
+
+# Build outputs and local tooling
+**/node_modules/
+**/dist/
+**/target/
+**/bin/
+**/__pycache__/
+**/*.pyc
+*.log
+.DS_Store

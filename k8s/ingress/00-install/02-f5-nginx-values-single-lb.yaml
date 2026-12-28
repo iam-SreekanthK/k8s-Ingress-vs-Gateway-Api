@@ -1,0 +1,10 @@
+# Cost-optimised option: one controller LoadBalancer Service/IP serves all hostnames.
+# Change the IP to an unused address from the MetalLB pool in common/02-metallb-address-pool.yaml.
+controller:
+  ingressClass:
+    name: nginx
+    create: true
+  service:
+    type: LoadBalancer
+    annotations:
+      metallb.io/loadBalancerIPs: "192.168.56.240"

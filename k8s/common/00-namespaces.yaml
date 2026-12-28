@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: banking
+  labels:
+    gateway-access: fintech
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shopping
+  labels:
+    gateway-access: fintech
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: payments
+  labels:
+    gateway-access: fintech
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway-system

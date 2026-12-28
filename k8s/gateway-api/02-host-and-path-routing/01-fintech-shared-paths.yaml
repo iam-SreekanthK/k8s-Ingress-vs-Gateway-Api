@@ -1,0 +1,64 @@
+# The frontend NGINX configurations serve the matching path prefixes and proxy their /api paths.
+# Keep the prefix intact; do not add URLRewrite filters unless the frontend configs are changed too.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: aureonbank-shared
+  namespace: banking
+spec:
+  parentRefs:
+    - name: fintech-gateway
+      namespace: gateway-system
+      sectionName: fintech-https
+  hostnames:
+    - www.test.fintech.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /aureonbank
+      backendRefs:
+        - name: banking-ui
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: shopsphere-shared
+  namespace: shopping
+spec:
+  parentRefs:
+    - name: fintech-gateway
+      namespace: gateway-system
+      sectionName: fintech-https
+  hostnames:
+    - www.test.fintech.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /shopsphere
+      backendRefs:
+        - name: shopping-ui
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: payflow-shared
+  namespace: payments
+spec:
+  parentRefs:
+    - name: fintech-gateway
+      namespace: gateway-system
+      sectionName: fintech-https
+  hostnames:
+    - www.test.fintech.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /payflow
+      backendRefs:
+        - name: payments-ui
+          port: 80
